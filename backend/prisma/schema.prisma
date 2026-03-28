@@ -1,0 +1,109 @@
+// PostgreSQL + Prisma — Gifting & Flower Shop
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  OUT_FOR_DELIVERY
+  DELIVERED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum PaymentMethod {
+  RAZORPAY
+  COD
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(USER)
+  resetPasswordToken   String?
+  resetPasswordExpires DateTime?
+  /// JSON array of saved addresses: [{ label, fullName, phone, street, city, state, pincode, country }]
+  addresses Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders         Order[]
+  customBouquets CustomBouquet[]
+}
+
+model Product {
+  id              Int      @id @default(autoincrement())
+  name            String
+  slug            String?  @unique
+  description     String   @db.Text
+  price           Decimal  @db.Decimal(10, 2)
+  category        String
+  images          String[] @default([])
+  featured        Boolean  @default(false)
+  /// Optional customization metadata for PDP: { wrappingStyles: string[], extras: { name, price }[] }
+  customization   Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id                 Int           @id @default(autoincrement())
+  userId             Int
+  totalPrice         Decimal       @db.Decimal(10, 2)
+  paymentMethod      PaymentMethod
+  paymentStatus      PaymentStatus @default(PENDING)
+  orderStatus        OrderStatus   @default(PENDING)
+  /// Snapshot delivery address as JSON
+  address            Json
+  razorpayOrderId    String?
+  razorpayPaymentId  String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id])
+  items OrderItem[]
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   Int
+  productId Int
+  quantity  Int
+  /// Unit price at checkout (snapshot)
+  price     Decimal @db.Decimal(10, 2)
+  name      String?
+  imageUrl  String?
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model CustomBouquet {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  details   Json
+  price     Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
